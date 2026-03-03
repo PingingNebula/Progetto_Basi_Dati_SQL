@@ -1,0 +1,568 @@
+--QUERY 1				
+--Visualizzare le date di ricovero di tutti i pazienti che non hanno subito alcun intervento
+
+--METODO 1
+SELECT PAZIENTE.DATA_RIC FROM PAZIENTE 
+JOIN INTERVENTO ON PAZIENTE.DATA_RIC=INTERVENTO.DATA_RIC
+WHERE NOT EXISTS (SELECT INTERVENTO.CF_PAZ FROM INTERVENTO);
+
+--METODO 2
+SELECT PAZIENTE.DATA_RIC FROM PAZIENTE
+WHERE PAZIENTE.CF NOT IN (SELECT PAZIENTE.CF FROM PAZIENTE JOIN INTERVENTO ON INTERVENTO.CF_PAZ=PAZIENTE.CF);
+
+--QUERY 2
+--Visualizzare le specializzazioni di tutti i medici che hanno effettuato interventi di tipo ‘CHIRURGIA GENERALE’ oppure di tipo ‘CHIRURGIA PLASTICA’
+
+SELECT MEDICO.SPECIALIZZAZIONE FROM MEDICO WHERE MEDICO.CF IN (SELECT MEDICO.CF FROM MEDICO
+JOIN EFFETTUA ON MEDICO.CF=EFFETTUA.CF_MED
+JOIN INTERVENTO ON INTERVENTO.ID=EFFETTUA.ID_INT
+WHERE INTERVENTO.TIPO='CHIRURGIA GENERALE' OR INTERVENTO.TIPO='CHIRURGIA PLASTICA');
+
+--QUERY 3 (non funziona)
+--Visualizzare il CF e la data di nascita di tutti i pazienti che hanno subito sia interventi di tipo ‘LASER’ che interventi di tipo ‘CHIRURGIA GENERALE’
+
+SELECT PERSONA.CF, PERSONA.DATA_NASCITA FROM PERSONA WHERE PERSONA.CF IN (SELECT PAZIENTE.CF FROM PAZIENTE
+JOIN PERSONA ON PERSONA.CF=PAZIENTE.CF
+JOIN INTERVENTO ON PAZIENTE.CF=INTERVENTO.CF_PAZ
+WHERE INTERVENTO.TIPO ='LASER' AND INTERVENTO.TIPO='CHIRURGIA GENERALE');
+
+--Query 4
+--Visualizzare il CF e la data di nascita di tutti i pazienti che hanno subito sia interventi di tipo ‘LASER’ che interventi di tipo ‘CHIRURGIA GENERALE’
+
+SELECT PERSONA.CF, PERSONA.DATA_NASCITA FROM PERSONA 
+WHERE PERSONA.CF IN (SELECT PAZIENTE.CF FROM PAZIENTE 
+JOIN PERSONA ON PAZIENTE.CF=PERSONA.CF 
+JOIN INTERVENTO ON PAZIENTE.CF=INTERVENTO.CF_PAZ WHERE INTERVENTO.TIPO='LASER')
+AND PERSONA.CF IN (SELECT PAZIENTE.CF FROM PAZIENTE 
+JOIN PERSONA ON PAZIENTE.CF=PERSONA.CF 
+JOIN INTERVENTO ON PAZIENTE.CF=INTERVENTO.CF_PAZ
+WHERE INTERVENTO.TIPO='CHIRURGIA GENERALE');
+
+--QUERY 5
+--Visualizzare il CF, il nome e la data di nascita di tutti i pazienti che sono stati operati dal medico con CF 'AAA0000000000014'
+
+--METODO 1
+SELECT PERSONA.CF,PERSONA.NOME,PERSONA.DATA_NASCITA 
+FROM PERSONA
+JOIN PAZIENTE ON PERSONA.CF=PAZIENTE.CF 
+WHERE PAZIENTE.CF IN (SELECT PAZIENTE.CF FROM PAZIENTE 
+JOIN INTERVENTO ON PAZIENTE.CF=INTERVENTO.CF_PAZ 
+JOIN EFFETTUA ON INTERVENTO.ID=EFFETTUA.ID_INT 
+WHERE EFFETTUA.CF_MED='AAA0000000000014');
+
+--METODO 2
+SELECT PERSONA.CF, PERSONA.NOME, PERSONA.DATA_NASCITA 
+FROM PERSONA 
+ WHERE PERSONA.CF IN
+(SELECT PERSONA.CF FROM PERSONA
+JOIN PAZIENTE ON PERSONA.CF=PAZIENTE.CF
+WHERE PAZIENTE.CF IN ( SELECT PAZIENTE.CF FROM PAZIENTE
+JOIN INTERVENTO ON PAZIENTE.CF = INTERVENTO.CF_PAZ
+WHERE INTERVENTO.ID IN ( SELECT INTERVENTO.ID FROM INTERVENTO
+JOIN EFFETTUA ON INTERVENTO.ID=EFFETTUA.ID_INT
+WHERE EFFETTUA.CF_MED = 'AAA0000000000014')));
+
+--QUERY 6
+--Visualizzare i nomi e i cognomi dei medici che non hanno effettuato interventi nell'ultima settimana (si considera l'ora di sistema come riferimento)
+
+--METODO 1
+SELECT DISTINCT PERSONA.NOME, PERSONA.COGNOME FROM PERSONA JOIN MEDICO ON PERSONA.CF IN (SELECT MEDICO.CF FROM MEDICO 
+JOIN EFFETTUA ON EFFETTUA.CF_MED=MEDICO.CF
+JOIN INTERVENTO ON INTERVENTO.ID=EFFETTUA.ID_INT 
+WHERE FLOOR(SYSDATE-DATA_E_ORA)<=7);
+
+--METODO 2
+SELECT DISTINCT PERSONA.NOME, PERSONA.COGNOME FROM PERSONA 
+JOIN MEDICO ON PERSONA.CF=MEDICO.CF 
+JOIN EFFETTUA ON MEDICO.CF=EFFETTUA.CF_MED 
+JOIN INTERVENTO ON EFFETTUA.ID_INT=INTERVENTO.ID 
+WHERE FLOOR(SYSDATE-DATA_E_ORA)<=7;
+
+
+--QUERY 7
+--visualizzare i nomi e i cognomi degli infermieri che hanno assistito almeno due interventi nell'ultima settimana (si considera l'ora di sistema come riferimento)
+
+SELECT DISTINCT PERSONA.NOME, PERSONA.COGNOME FROM PERSONA JOIN INFERMIERE ON PERSONA.CF IN (SELECT INFERMIERE.CF FROM INFERMIERE
+JOIN ASSISTE ON
+ASSISTE.CF_INF=INFERMIERE.CF
+JOIN INTERVENTO ON INTERVENTO.ID=ASSISTE.ID_INT 
+WHERE FLOOR(SYSDATE-DATA_E_ORA)<=7);
+
+--QUERY 8
+--visualizzare la data di nascita e il sesso di tutte le persone che hanno subito un intervento di durata superiore alle 2 ore nell'ultima settimana (si considera l'ora di sistema come riferimento)
+
+--METODO 1
+SELECT PERSONA.DATA_NASCITA, PERSONA.SESSO FROM PERSONA WHERE PERSONA.CF IN (SELECT PAZIENTE.CF FROM PAZIENTE
+JOIN INTERVENTO ON PAZIENTE.CF=INTERVENTO.CF_PAZ
+WHERE INTERVENTO.DURATA>2 AND FLOOR(SYSDATE-DATA_E_ORA)<=7);
+
+--METODO 2
+SELECT DISTINCT PERSONA.DATA_NASCITA, PERSONA.SESSO FROM PERSONA JOIN PAZIENTE ON PERSONA.CF=PAZIENTE.CF
+JOIN INTERVENTO ON PAZIENTE.CF= CF_PAZ
+WHERE INTERVENTO.DURATA > 2 AND FLOOR(SYSDATE-DATA_E_ORA)<4459;
+
+
+--QUERY 9
+--per ogni sala operatoria, visualizzare la data di ricovero dell'ultima persona che si è operata in quella sala e il numero complessivo di interventi in essa effettuati
+
+SELECT COUNT(*),SALA_OP, MAX(INTERVENTO.DATA_RIC) AS ULTIMO_RIC FROM INTERVENTO 
+JOIN PAZIENTE ON INTERVENTO.CF_PAZ=PAZIENTE.CF
+GROUP BY SALA_OP;
+
+--QUERY 10
+-- visualizzare per ogni infermiere il suo nome, la sua data di assunzione e il numero delle tipologie di intervento (si contano solo le tipologie distinte) a cui ha assistito
+
+SELECT COUNT (*), INTERVENTO.TIPO, NOME, DATA_ASS FROM PERSONA JOIN INFERMIERE ON PERSONA.CF=INFERMIERE.CF 
+JOIN ASSISTE ON INFERMIERE.CF=ASSISTE.CF_INF 
+JOIN INTERVENTO ON ASSISTE.ID_INT=INTERVENTO.ID
+GROUP BY PERSONA.NOME, INFERMIERE.DATA_ASS,INTERVENTO.TIPO
+
+--QUERY 11
+--visualizzare per ogni medico il suo nome, la sua specializzazione e il numero di sale operatorie diverse in cui ha operato
+                             
+SELECT DISTINCT COUNT (DISTINCT INTERVENTO.SALA_OP )AS SALE, NOME, SPECIALIZZAZIONE FROM PERSONA 
+JOIN MEDICO ON PERSONA.CF = MEDICO.CF 
+JOIN EFFETTUA ON MEDICO.CF=CF_MED 
+JOIN INTERVENTO ON INTERVENTO.ID=EFFETTUA.ID_INT                             
+GROUP BY PERSONA.NOME, MEDICO.SPECIALIZZAZIONE
+
+--QUERY 12
+--visualizzare per ogni coppia medico/infermiere il numero di volte in cui hanno partecipato allo stesso intervento
+
+SELECT COUNT (*), CF_MED, CF_INF FROM EFFETTUA JOIN ASSISTE ON EFFETTUA.ID_INT=ASSISTE.ID_INT GROUP BY CF_MED,CF_INF
+
+--QUERY 13
+
+--visualizzare per il paziente con CF 'AAA0000000000016' nome di tutti i medici che lo hanno operato e il numero di volte che ciascuno di essi ha partecipato ad una sua operazione
+
+SELECT COUNT(*) ,NOME FROM PERSONA JOIN MEDICO ON PERSONA.CF=MEDICO.CF 
+JOIN EFFETTUA ON MEDICO.CF=CF_MED 
+JOIN INTERVENTO ON ID_INT=INTERVENTO.ID WHERE CF_PAZ= 'AAA0000000000016'
+GROUP BY PERSONA.NOME
+        
+
+--QUERY 14
+--visualizzare per ogni tipo di intervento gli anni di esperienza medi dei medici che vi partecipano
+
+SELECT AVG(ANNI_ESP), INTERVENTO.TIPO FROM INTERVENTO JOIN EFFETTUA ON INTERVENTO.ID=ID_INT JOIN MEDICO ON CF_MED=MEDICO.CF GROUP BY INTERVENTO.TIPO
+
+--QUERY 15 
+--visualizzare la data di nascita di tutti i pazienti operati più di una volta in uno stesso ricovero
+
+SELECT COUNT(*), DATA_NASCITA FROM PERSONA JOIN PAZIENTE ON PERSONA.CF=PAZIENTE.CF JOIN INTERVENTO ON PAZIENTE.DATA_RIC=INTERVENTO.DATA_RIC GROUP BY DATA_NASCITA HAVING COUNT(*)>1
+
+
+--Query 16
+--Visualizzare i nomi e i cognomi dei medici che hanno effettuato interventi nell'ultima settimana (si considera l'ora di sistema come riferimento):
+
+select nome, cognome 
+from persona 
+inner join effettua on persona.CF = effettua.CF_MED
+inner join intervento on effettua.ID_INT = intervento.ID
+where intervento.data_e_ora<=sysdate-7
+
+
+--Query 17
+--Visualizzare i nomi e i cognomi dei medici che NON hanno effettuato interventi nell'ultima settimana (si considera l'ora di sistema come riferimento):
+
+select nome, cognome 
+from persona 
+inner join effettua on persona.CF = effettua.CF_MED
+inner join intervento on effettua.ID_INT = intervento.ID
+where data_e_ora between TRUNC(CAST(SYSTIMESTAMP AS DATE)-7) and TRUNC(CAST(SYSTIMESTAMP AS DATE))
+
+
+--Query 18
+-- Visualizzare i nomi e i cognomi dei medici che non hanno effettuato interventi nella settimana che termina il primo maggio 2009:
+
+select nome, cognome, data_e_ora 
+from persona 
+inner join effettua on persona.CF = effettua.CF_MED
+inner join intervento on effettua.ID_INT = intervento.ID
+where data_e_ora between '01-MAY-09' and '05-MAY-09'
+
+
+--Query 19
+--visualizzare i nomi e i cognomi degli infermieri che hanno assistito almeno due interventi nell'ultima settimana (si considera l'ora di sistema come riferimento):
+
+SELECT NOME,COGNOME,COUNT(*) FROM (((PERSONA NATURAL JOIN INFERMIERE) 
+JOIN ASSISTE ON CF=ASSISTE.CF_INF) JOIN INTERVENTO ON ASSISTE.ID_INT=INTERVENTO.ID)
+WHERE DATA_E_ORA>(TO_DATE(sysdate)-7)
+GROUP BY CF, NOME, COGNOME
+HAVING COUNT(*)>2;
+
+--oppure 
+
+select nome, cognome, count (*)
+from persona
+join assiste on persona.CF = assiste.CF_INF
+join intervento on assiste.ID_INT = intervento.ID
+WHERE DATA_E_ORA>(TO_DATE(sysdate)-7)
+GROUP BY CF, NOME, COGNOME
+HAVING COUNT(*)>=2;
+   
+          
+--Query 20
+-- visualizzare i nomi e i cognomi degli infermieri che hanno assistito almeno due interventi nell'ultima settimana (si considera 5 maggio 2009 come riferimento):
+
+SELECT NOME,COGNOME,COUNT(*) FROM (((PERSONA NATURAL JOIN INFERMIERE) 
+JOIN ASSISTE ON CF=ASSISTE.CF_INF) JOIN INTERVENTO ON ASSISTE.ID_INT=INTERVENTO.ID)
+WHERE DATA_E_ORA>(TO_DATE('2009-02-05','yyyy-dd-mm')-7)
+GROUP BY CF, NOME, COGNOME
+HAVING COUNT(*)>=2;
+
+--oppure
+
+select nome, cognome, count (*)
+from persona
+join assiste on persona.CF = assiste.CF_INF
+join intervento on assiste.ID_INT = intervento.ID
+WHERE DATA_E_ORA>(TO_DATE('2009-02-05','yyyy-dd-mm')-7)
+GROUP BY CF, NOME, COGNOME
+HAVING COUNT(*)>=2;
+
+--Query 21
+-- per ogni sala operatoria, visualizzare la data di ricovero dell'ultima persona che si è operata in quella sala e il numero complessivo di interventi in essa effettuati
+
+SELECT COUNT(*),SALA_OP, MAX(INTERVENTO.DATA_RIC) AS ULTIMO_RIC FROM INTERVENTO 
+inner JOIN PAZIENTE ON INTERVENTO.CF_PAZ=PAZIENTE.CF
+GROUP BY SALA_OP;
+
+--Query 22
+--visualizzare il CF e il nome degli infermieri che hanno partecipato soltanto ad interventi di tipo
+"CHIRURGIA GENERALE" effettuati nella sala 1
+
+SELECT CF
+FROM ((SELECT CF_INF
+FROM ASSISTE)
+MINUS
+(SELECT * FROM INTERVENTO I JOIN ASSISTE A ON A.ID_INT=I.ID
+WHERE I.TIPO<>'CHIRURGIA GENERALE' AND I.SALA_OP<>'SALA UNO'))
+
+--Query 23
+--visualizzare Il CF e il nome del medico che ha effettuato il numero massimo di interventi di tipo
+"LASER" nella sala 2 
+
+SELECT E.CF_MED
+FROM (SELECT * FROM INTERVENTO WHERE TIPO='LASER' AND SALA_OP='SALA DUE') I JOIN EFFETTUA E ON I.ID=E.ID_INT
+GROUP BY E.CF_MED
+HAVING COUNT(*)= MAX((SELECT COUNT(*)
+FROM (SELECT * FROM INTERVENTO WHERE TIPO='LASER' AND SALA_OP='SALA DUE') I JOIN EFFETTUA E ON I.ID=E.ID_INT
+GROUP BY E.CF_MED))
+
+
+--Query 24
+--visualizzare per ogni paziente ricoverato più di una volta, il suo nome e cognome più gli anni di
+esperienza medi dei medici che l'hanno operato
+
+SELECT PAZ.CF, AVG(M.ANNI_ESP) AS MEDIA_ESP
+FROM ((PAZIENTE PAZ JOIN INTERVENTO I ON I.CF_PAZ=PAZ.CF) JOIN EFFETTUA E ON I.ID=E.ID_INT) JOIN MEDICO M ON M.CF=E.CF_MED
+GROUP BY I.CF_PAZ
+HAVING COUNT(*)>1
+
+--Query 25
+--visualizzare tutti i tipi distinti di intervento a cui hanno partecipato almeno due medici e che non hanno mai avuto una durata inferiore a 70 minuti
+
+SELECT DISTINCT I.TIPO
+FROM INTERVENTO I JOIN EFFETTUA E ON E.ID_INT=I.ID
+WHERE DURATA>=1 
+GROUP BY ID_INT
+HAVING COUNT(*)>=2
+
+
+--Query 26
+--visualizzare il numero della sala operatoria in cui pi  frequentemente si sono eseguiti interventi di tipo  LASER  nell'ultimo anno. 
+
+SELECT I.SALA_OP
+FROM INTERVENTO I
+WHERE I.TIPO='LASER' AND I.DATA_E_ORA>SYSDATE-365
+GROUP BY I.SALA_OP
+HAVING COUNT(*) = MAX( (SELECT COUNT(*)
+FROM INTERVENTO I
+WHERE I.TIPO='LASER' AND I.DATA_E_ORA>SYSDATE-365
+GROUP BY I.SALA_OP))
+
+
+--TRIGGER 1
+--In una sala operatoria non si possono effettuare più di 3 interventi nello stesso giorno. La durata degli interventi per i pazienti di età superiore a 80 anni non può essere superiore a 2 ore. In una data sala operatoria in uno stesso giorno si effettuano soltanto interventi dello stesso tipo. Eccezioni: room_availability_saturated, invalid_lasting, invalid_type.
+
+CREATE OR REPLACE TRIGGER PRO
+BEFORE INSERT 
+ON INTERVENTO
+FOR EACH ROW
+DECLARE
+C1 NUMBER(2);
+ETA NUMBER(3);
+TT INTERVENTO.TIPO%TYPE;
+BEGIN
+SELECT COUNT(*) INTO C1 FROM INTERVENTO WHERE :NEW.SALA_OP=INTERVENTO.SALA_OP AND TO_DATE(:NEW.DATA_E_ORA ,'DD-MON-YY')=TO_DATE(DATA_E_ORA ,'DD-MON-YY');
+            IF C1>3 THEN
+            RAISE_APPLICATION_ERROR(-20002, 'PROVA');
+            END IF;
+            
+SELECT FLOOR((SYSDATE-DATA_NASCITA)/365) INTO ETA FROM PERSONA WHERE CF=:NEW.CF_PAZ;
+            IF :NEW.DURATA>2 AND ETA>80 THEN
+                RAISE_APPLICATION_ERROR(-20003, 'PROVA2');
+            END IF;
+SELECT MAX(TIPO) INTO TT FROM INTERVENTO WHERE DATA_E_ORA=:NEW.DATA_E_ORA AND SALA_OP=:NEW.SALA_OP;
+        IF TT<>:NEW.TIPO THEN
+            RAISE_APPLICATION_ERROR(-20004, 'PROVA3');
+        END IF;
+END;
+
+--QUERY DEL TRIGGER 1
+
+SELECT COUNT(INTERVENTO.TIPO) INTO CONTA1 FROM INTERVENTO 
+JOIN EFFETTUA ON :NEW.ID_INT=INTERVENTO.ID WHERE EFFETTUA.CF_MED=:NEW.CF_MED
+GROUP BY INTERVENTO.TIPO;
+
+
+--Trigger 2
+--Nella sala 1 tutti gli interventi sono di tipo ‘LASER’ mentre nella sala 2 sono di tipo ‘CHIRURGIA GENERALE’. I pazienti operati nella sala 1 devono essere ricoverati da almeno una settimana al momento dell'intervento, mentre nella sala 2 almeno da dieci giorni. Se un paziente ha più di 60 anni, allora i tempi di ricovero suindicati aumentano di 5 giorni. Eccezioni: wrong_type, reg_early_op, elderly_early_op.
+
+CREATE OR REPLACE TRIGGER TRIGGEROSPEDALE
+BEFORE INSERT ON INTERVENTO
+FOR EACH ROW
+DECLARE
+--wrong_type EXCEPTION;
+--SALA1  INTERVENTO.SALA_OP %TYPE :='SALA UNO' ; 
+--TIPO1  INTERVENTO.TIPO %TYPE :='LASER' ;
+--SALA2  INTERVENTO.SALA_OP %TYPE :='SALA DUE' ; 
+--TIPO2  INTERVENTO.TIPO %TYPE :='CHIRURGIA GENERALE' ;
+BEGIN
+IF :NEW.SALA_OP LIKE 'SALA UNO' AND  :NEW.TIPO NOT LIKE 'LASER' THEN
+RAISE_APPLICATION_ERROR(-20005,'si è verificato un problema');
+ELSIF  :NEW.SALA_OP LIKE 'SALA DUE' AND :NEW.TIPO NOT LIKE 'CHIRURGIA GENERALE' THEN
+RAISE_APPLICATION_ERROR(-20009,'si è verificato un problema');
+END IF;
+--EXCEPTION
+--WHEN wrong_type THEN
+--RAISE_APPLICATION_ERROR(-20009,'si è verificato un problema');
+END;
+
+
+
+--TRIGGER 3
+--Visualizzare il CF, il nome e la data di nascita di tutti i medici che hanno subito almeno un intervento
+
+SELECT  DISTINCT PERSONA.CF, NOME, DATA_NASCITA FROM PERSONA JOIN MEDICO ON PERSONA.CF=MEDICO.CF JOIN PAZIENTE ON MEDICO.CF=PAZIENTE.CF JOIN INTERVENTO ON PAZIENTE.CF=CF_PAZ
+create or replace trigger triggerato
+before insert or update on assiste
+for each row
+declare
+ultimasala intervento.sala_op%type;
+nuovasala intervento.sala_op%type;
+begin
+select INTERVENTO.SALA_OP  INTO ultimasala
+from intervento WHERE INTERVENTO.ID= (SELECT MAX(INTERVENTO.ID) FROM INTERVENTO join assiste on INTERVENTO.ID = ASSISTE.ID_INT 
+where assiste.cf_inf=:new.cf_inf);
+
+select intervento.sala_op into nuovasala
+from INTERVENTO
+where intervento.id=:new.ID_INT;
+if(ultimasala = nuovasala) then
+raise_application_error(-20009,'errore sala');
+end if;
+end;
+
+
+
+--Trigger 4
+--Un medico può partecipare ad un intervento solo se  ha gi  effettuato altri due interventi dello stesso tipo oppure almeno uno degli altri medici coinvolti nello stesso intervento ha gi  effettuato altri due interventi dello stesso tipo. Egli non può svolgere piò di 3 interventi nello stesso giorno. Eccezioni: unexperienced_doctor, unexperienced_team, doctor_overloaded.
+
+CREATE OR REPLACE TRIGGER 4A BEFORE INSERT ON EFFETTUA
+FOR EACH ROW
+DELARE
+CONT NUMBER(2,0);
+TIPO VARCHAR;
+BEGIN
+SELECT I.TIPO INTO TIPO
+FROM INTERVENTO I
+WHERE I.ID=:NEW.TIPO
+
+--CONTROLLO SE IL MEDICO NON HA GI  FATTO DUE INTERVENTI DELLO STESSO TIPO
+SELECT COUNT(*) INTO CONT
+FROM EFFETTUA E JOIN INTERVENTO I ON E.ID_INT=I.ID
+WHERE I.TIPO=TIPO
+GROUP BY I.TIPO
+
+IF CONT<2 THEN
+RAISE UNEXPERIENCED_DOCTOR;
+ELSE THEN
+--CONTROLLO SE I MEDICI NON HANNO GI  FATTO DUE INTERVENTI DELLO STESSO TIPO
+SELECT COUNT(*)
+FROM (SELECT * FROM EFFETTUA E WHERE E.ID_INT=:NEW.ID_INT) E
+WHERE EXISTS( SELECT * FROM INTERVENTO I JOIN EFFETTUA E2 ON E2.ID_INT=I.ID
+WHERE E2.CF_MED=E.CF_MED AND I.TIPO=TIPO
+GROUP BY I.TIPO
+HAVING COUNT(*)>2)
+IF CONT=0
+RAISE UNEXPERIENCED_TEAM;
+END IF;
+END IF;
+
+SELECT COUNT(*) INTO CONT
+FROM EFFETTUA E JOIN INTERVENTO I ON I.ID=E.ID_INT
+WHERE E.CF_MED=:NEW.CF_MED AND 
+TRUNC(I.DATA_E_ORA)=TRUNC(SELECT DATA_E_ORA FROM INTERVENTO WHERE ID=:NEW.ID_INT)
+etcc
+etcc
+END
+
+
+
+--Trigger 5
+--Un paziente non pu  subire pi  di due interventi in un mese. Questi devono avvenire a distanza di non meno di una settimana uno dall'altro e non possono essere dello stesso tipo. Eccezioni: too_frequent, time_interval_too_short, already_done.
+
+CREATE OR REPLACE TRIGGER 4B BEFORE INSERT ON INTERVENTO
+FOR EACH ROW
+DECLARE
+CONT NUMBER(2,0);
+BEGIN
+SELECT COUNT(*) INTO CONT
+FROM INTERVENTO 
+WHERE CF_PAZ=:NEW.CF_PAZ AND DATA_E_ORA>(TO_DATE(:NEW.DATA_E_ORA)-30);
+IF CONT>0
+RAISE TOO_FREQUENT;
+END IF
+SELECT COUNT(*) INTO CONT
+FROM INTERVENTO
+WHERE CF_PAZ=:NEW.CF_PAZ AND DATA_E_ORA>(TO_DATE(:NEW.DATA_E_ORA)-7);
+IF CONT>0
+RAISE TOO_SHORT;
+END IF
+SELECT TIPO INTO RISP
+FROM INTERVENTO
+WHERE DATA_E_ORA=(SELECT MAX(DATA_E_ORA) FROM INTERVENTO WHERE CF_PAZ=:NEW.CF_PAZ) AND TIPO=:NEW.TIPO)
+IF RISP=:NEW.TIPO
+ RAISE ALREADY_DONE;
+END IF
+EXCEPTION
+...
+END
+
+
+--Trigger 6
+--Un medico può partecipare ad un intervento solo se ha già effettuato altri due interventi dello stesso tipo oppure almeno uno degli altri medici coinvolti nello stesso intervento ha già effettuato altri due interventi dello stesso tipo. Egli non può svolgere più di 3 interventi nello stesso giorno. Eccezioni: unexperienced_doctor, unexperienced_team, doctor_overloaded.
+
+CREATE OR REPLACE TRIGGER TR4A
+BEFORE INSERT ON EFFETTUA
+FOR EACH ROW
+DECLARE
+CONTATORE1 NUMBER;
+CONTATORE2 NUMBER;
+CONTATORE3 NUMBER;
+BEGIN
+SELECT COUNT() INTO CONTATORE1 FROM EFFETTUA E JOIN INTERVENTO I ON
+I.ID=E.ID_INT
+WHERE CF_MED=:NEW.CF_MED AND TIPO=(SELECT TIPO FROM INTERVENTO WHERE
+ID=:NEW.ID_INT)
+GROUP BY I.TIPO;
+SELECT COUNT() INTO CONTATORE2 FROM EFFETTUA
+WHERE CF_MED =ANY (
+SELECT M.CF FROM MEDICO M
+WHERE EXISTS( SELECT COUNT() FROM EFFETTUA E JOIN INTERVENTO I ON I.ID=E.ID_INT
+WHERE CF_MED=M.CF AND TIPO=(SELECT TIPO FROM INTERVENTO WHERE ID=:NEW.ID_INT)
+GROUP BY I.TIPO
+HAVING COUNT()>1)
+) AND ID_INT=:NEW.ID_INT;
+SELECT COUNT(*) INTO CONTATORE3 FROM EFFETTUA E JOIN INTERVENTO I ON
+I.ID=E.ID_INT
+WHERE E.CF_MED=:NEW.CF_MED AND TRUNC(I.DATA_E_ORA)=TRUNC(SELECT DATA_E_ORA FROM
+INTERVENTO WHERE ID=:NEW.ID_INT)
+EXCEPTION
+end;
+
+--Trigger 7
+--In una sala operatoria non si possono effettuare più di 3 interventi nello stesso giorno. La durata degli interventi per i pazienti di età superiore a 80 anni non può essere superiore a 2 ore. In una data sala operatoria in uno stesso giorno si effettuano soltanto interventi dello stesso tipo. Eccezioni: room_availability_saturated, invalid_lasting, invalid_type.
+
+CREATE OR REPLACE TRIGGER TR4D
+BEFORE INSERT ON INTERVENTO
+DECLARE
+CONTATORE1 Number(2);
+AUX2 Number;
+BEGIN
+SELECT COUNT(*) INTO CONTATORE1 FROM INTERVENTO WHERE SALA_OP=:NEW.SALA_OP AND
+TRUNC(DATA_E_ORA)=TRUNC(:NEW.DATA_E_ORA)
+SELECT FLOOR((SYSDATE-DATA_NASCITA)/365) INTO ETA FROM PERSONA WHERE
+CF=:NEW.CF_PAZ
+IF ETA>80 AND:NEW.DURATA>2 THEN
+SELECT MAX(TIPO) INTO AUX2 FROM INTERVENTO WHERE SALA_OP=:NEW.SALA_OP AND
+TRUNC(DATA_E_ORA)=TRUNC(:NEW.DATA_E_ORA)
+IF AUX2<>:NEW.TIPO THEN
+EXCEPTION
+END 
+
+
+--Trigger 8
+--Un paziente non può subire più di due interventi in un mese. Questi devono avvenire a distanza di non meno di una settimana uno dall'altro e non possono essere dello stesso tipo. Eccezioni: too_frequent, time_interval_too_short, already_done.
+
+
+CREATE OR REPLACE TRIGGER TR4B
+BEFORE INSERT ON INTERVENTO
+DECLARE
+BEGIN
+CONTATORE1 Number;
+CONTATORE2 Number;
+AUX1 Number;
+SELECT COUNT() INTO CONTATORE1 FROM INTERVENTO
+WHERE CF_PAZ=:NEW.CF_PAZ AND DATA_E_ORA>(TO_DATE(:NEW.DATA_E_ORA)-30)
+SELECT COUNT() INTO CONTATORE2 FROM INTERVENTO
+WHERE CF_PAZ=:NEW.CF_PAZ AND DATA_E_ORA>(TO_DATE(:NEW.DATA_E_ORA)-7)
+SELECT TIPO INTO AUX1 FROM INTERVENTO WHERE CF_PAZ=:NEW.CF_PAZ AND
+DATA_E_ORA=( SELECT MAX(DATA_E_ORA) FROM INTERVENTO
+WHERE CF_PAZ=:NEW.CF_PAZ )
+IF :NEW.TIPO=AUX1 THEN
+EXCEPTION
+END
+
+
+--Trigger 9
+--Un infermiere non può partecipare ad un intervento in una sala operatoria se nei 7 giorni precedenti ha già assistito ad altri 10 interventi in una qualsiasi sala operatoria oppure se ha già collaborato a 50 interventi nella data sala operatoria. In ogni caso non può assistere interventi per una durata totale superiore alle 5 ore al giorno. Eccezioni: assitant_exploited, saturated_room, time_avalilability_expired.
+
+
+CREATE OR REPLACE TRIGGER TR4C
+BEFORE INSERT ON ASSISTE
+DECLARE
+CONTATORE1 number(2);
+CONTATORE2 number(2);
+DURATA_TOT Number;
+BEGIN 
+SELECT COUNT() INTO CONTATORE1 FROM ASSISTE A JOIN INTERVENTO I ON
+A..ID_INT=I.ID
+WHERE CF_INF=:NEW.CF_INF AND DATA_E_ORA>(SELECT DATA_E_ORA FROM INTERVENTO WHERE
+ID=:NEW.ID_INT)-7
+SELECT COUNT() INTO CONTATORE2 FROM ASSISTE A JOIN INTERVENTO I ON
+A..ID_INT=I.ID
+WHERE CF_INF=:NEW.CF_INF AND SALA_OP=( SELECT SALA_OP FROM INTERVENTO WHERE
+ID=:NEW.ID_INT)
+SELECT SUM(DURATA) INTO DURATA_TOT FROM ASSISTE A JOIN INTERVENTO I ON
+A..ID_INT=I.ID
+WHERE CF_INF=:NEW.CF_INF AND TRUNC(DATA_E_ORA)=TRUNC( SELECT DATA_E_ORA FROM
+INTERVENTO WHERE ID=:NEW.ID_INT)
+EXCEPTION
+END
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

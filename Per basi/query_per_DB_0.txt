@@ -1,0 +1,96 @@
+Visualizzare i nomi e i cognomi dei medici che hanno effettuato interventi nell'ultima
+settimana (si considera l'ora di sistema come riferimento):
+
+
+select nome, cognome 
+from persona 
+    inner join effettua on persona.CF = effettua.CF_MED
+        inner join intervento on effettua.ID_INT = intervento.ID
+
+where intervento.data_e_ora<=sysdate-7
+
+---------------------------------------------------
+
+Visualizzare i nomi e i cognomi dei medici che NON hanno effettuato interventi nell'ultima
+settimana (si considera l'ora di sistema come riferimento):
+
+
+select nome, cognome 
+from persona 
+    inner join effettua on persona.CF = effettua.CF_MED
+        inner join intervento on effettua.ID_INT = intervento.ID
+where data_e_ora between TRUNC(CAST(SYSTIMESTAMP AS DATE)-7) and TRUNC(CAST(SYSTIMESTAMP AS DATE))
+
+---------------------------------------------------
+
+Visualizzare i nomi e i cognomi dei medici che non hanno effettuato interventi nella settimana che termina il primo maggio 2009:
+
+
+select nome, cognome, data_e_ora 
+from persona 
+    inner join effettua on persona.CF = effettua.CF_MED
+        inner join intervento on effettua.ID_INT = intervento.ID
+where data_e_ora between '01-MAY-09' and '05-MAY-09'
+
+---------------------------------------------------
+
+visualizzare i nomi e i cognomi degli infermieri che hanno assistito almeno due interventi
+nell'ultima settimana (si considera l'ora di sistema come riferimento):
+
+
+SELECT NOME,COGNOME,COUNT(*) FROM (((PERSONA NATURAL JOIN INFERMIERE) 
+   JOIN ASSISTE ON CF=ASSISTE.CF_INF) JOIN INTERVENTO ON ASSISTE.ID_INT=INTERVENTO.ID)
+     WHERE DATA_E_ORA>(TO_DATE(sysdate)-7)
+        GROUP BY CF, NOME, COGNOME
+          HAVING COUNT(*)>2;
+
+oppure 
+
+select nome, cognome, count (*)
+from persona
+    join assiste on persona.CF = assiste.CF_INF
+        join intervento on assiste.ID_INT = intervento.ID
+          WHERE DATA_E_ORA>(TO_DATE(sysdate)-7)
+           GROUP BY CF, NOME, COGNOME
+            HAVING COUNT(*)>=2;
+             
+---------------------------------------------------
+visualizzare i nomi e i cognomi degli infermieri che hanno assistito almeno due interventi
+nell'ultima settimana (si considera 5 maggio 2009 come riferimento):
+
+
+SELECT NOME,COGNOME,COUNT(*) FROM (((PERSONA NATURAL JOIN INFERMIERE) 
+   JOIN ASSISTE ON CF=ASSISTE.CF_INF) JOIN INTERVENTO ON ASSISTE.ID_INT=INTERVENTO.ID)
+     WHERE DATA_E_ORA>(TO_DATE('2009-02-05','yyyy-dd-mm')-7)
+        GROUP BY CF, NOME, COGNOME
+          HAVING COUNT(*)>=2;
+
+oppure
+
+select nome, cognome, count (*)
+from persona
+    join assiste on persona.CF = assiste.CF_INF
+        join intervento on assiste.ID_INT = intervento.ID
+          WHERE DATA_E_ORA>(TO_DATE('2009-02-05','yyyy-dd-mm')-7)
+           GROUP BY CF, NOME, COGNOME
+            HAVING COUNT(*)>=2;
+
+--------------------------------------------------
+per ogni sala operatoria, visualizzare la data di ricovero dell'ultima persona che si è operata in
+quella sala e il numero complessivo di interventi in essa effettuati
+
+Non corretto il count probabile query innestata
+
+Select sala_op as Nome_Sala, count(sala_op) as Num_Int_TOT, MAX(DATA_RIC) as Ultimo_INT
+from ((Persona natural join paziente) natural join intervento)
+group by sala_op 
+
+
+
+
+
+
+
+
+
+

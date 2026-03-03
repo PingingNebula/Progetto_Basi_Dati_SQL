@@ -1,0 +1,15 @@
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('5817821788', 'Open', 'password dimenticata', DATE'2022-04-28');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('7906202937', 'Open', 'ordine annullato', DATE '2022-08-17');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('0699925258', 'Closed', 'ordine annullato', DATE'2021-12-27');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('4922943676', 'Open', 'ordine annullato', DATE'2021-11-01');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('0764900943', 'Open', 'password dimenticata', DATE'2022-03-15');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('0527753041', 'Open', 'Ordine smarrito', DATE'2021-05-24');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('7363629145', 'Closed', 'password dimenticata', DATE '2022-01-21');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('6272774117', 'Open', 'ordine annullato', DATE'2022-06-11');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('6408498124', 'Closed', 'password dimenticata', DATE'2021-12-21');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('9707876379', 'Open', 'Ordine smarrito', DATE '2022-04-27');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('7348139752', 'Open', 'Spedizione in ritardo',DATE '2022-01-11');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('6026071156', 'Open', 'Ordine smarrito', DATE '2022-09-04');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('5315950506', 'Open', 'password dimenticata', DATE '2021-04-25');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('6138761065', 'Closed', 'Spedizione in ritardo', DATE '2022-08-15');
+insert into Assistenza  (Codice_Assistenza, Stato_Assistenza, Tipo_Assistenza, Data_Assistenza) values ('2615190253', 'Open', 'Spedizione in ritardo', DATE '2021-10-14');

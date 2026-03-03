@@ -1,0 +1,54 @@
+create or replace procedure insertCliente (
+    p_Email_Cliente in Cliente.Email_Cliente%TYPE,
+    p_Nome_Cliente  in Cliente.Nome_Cliente%TYPE,
+    p_Cognome_Cliente  in Cliente.Cognome_Cliente%TYPE,
+    p_Cellulare_Cliente in Cliente.Cellulare_Cliente%TYPE,
+    p_Città_Cliente in Cliente.Città_Cliente%TYPE,
+    p_Via_Cliente in Cliente.Via_Cliente%TYPE,
+    p_N_Civico_Cliente  in Cliente.N_Civico_Cliente%TYPE,
+    p_Cap_Cliente in Cliente.Cap_Cliente%TYPE,
+    p_Pagamento_Cliente in Cliente.Pagamento_Cliente%TYPE,
+    p_Num_Carta in Cliente.Num_Carta%TYPE,
+    p_CVV_Carta in Cliente.CVV_Carta%TYPE,
+    p_Intestatario_Carta in Cliente.Intestatario_Carta%TYPE,
+    p_Scadenza_Carta in Cliente.Scadenza_Carta%TYPE
+)
+is
+
+BEGIN
+    
+      INSERT INTO Cliente (Email_Cliente, 
+                           Nome_Cliente, 
+                           Cognome_Cliente, 
+                           Cellulare_Cliente, 
+                           Città_Cliente,
+                           Via_Cliente,
+                           N_Civico_Cliente,
+                           Cap_Cliente,
+                           Pagamento_Cliente,
+                           Num_Carta,
+                           CVV_Carta,
+                           Intestatario_Carta,
+                           Scadenza_Carta
+                           )
+                           
+      VALUES (p_Email_Cliente, 
+              p_Nome_Cliente, 
+              p_Cognome_Cliente, 
+              p_Cellulare_Cliente, 
+              p_Città_Cliente,
+              p_Via_Cliente,
+              p_N_Civico_Cliente,
+              p_Cap_Cliente,
+              p_Pagamento_Cliente,
+              p_Num_Carta,
+              p_CVV_Carta,
+              p_Intestatario_Carta,
+              p_Scadenza_Carta
+              );
+    
+      COMMIT;
+    
+    END;
+/
+

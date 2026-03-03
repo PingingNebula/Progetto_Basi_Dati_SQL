@@ -1,0 +1,654 @@
+--QUERY 1
+--trovare nome  e cognome dei familiari a carico dei direttori di dipartimento
+
+SELECT fc.nome_familiare, imp.cognome
+FROM (dipartimento dip JOIN impiegato imp ON dip.cf_direttore=imp.cf) JOIN familiare_a_carico fc ON fc.cf_impiegato=imp.cf;
+
+
+--Query 2
+--trovare il nome dei familiari a carico dei direttori di dipartimento e mostrare i CF dei direttori
+
+SELECT dip.cf_direttore, fc.nome_familiare
+FROM dipartimento dip JOIN familiare_a_carico fc ON fc.cf_impiegato=dip.cf_direttore;
+ 
+
+--Query 3
+--trovare il nome e il cognome di tutti i direttori di dipartimento che hanno almeno due familiari a carico
+
+SELECT dip.cf_direttore, max(imp.nome) as nome, max(imp.cognome) as cognome, count(*) as numero_familiari
+FROM (dipartimento dip JOIN impiegato imp ON dip.cf_direttore=imp.cf) JOIN familiare_a_carico fc ON fc.cf_impiegato=imp.cf
+GROUP BY dip.cf_direttore
+HAVING COUNT(*)>1;
+
+
+--Query 4
+--trovare il nome e il cognome degli impiegati che hanno almeno due familiari a carico
+
+SELECT imp.cf, max(imp.nome) as nome, max(imp.cognome) as cognome, count(*) as numero_familiari
+FROM impiegato imp  JOIN familiare_a_carico fc ON fc.cf_impiegato=imp.cf
+GROUP BY imp.cf
+HAVING COUNT(*)>1;
+
+
+--Query 5
+--trovare il nome e il cognome degli impiegati che non hanno nessun familiare a carico
+
+SELECT im.cf,im.nome,im.cognome
+FROM impiegato im 
+MINUS
+SELECT imp.cf, imp.nome, imp.cognome 
+FROM impiegato imp  JOIN familiare_a_carico fc ON fc.cf_impiegato=imp.cf;
+
+--oppure
+
+SELECT max(imp.nome) as nome, max(imp.cognome) as cognome, count(fc.nome_familiare)
+FROM impiegato imp LEFT OUTER JOIN familiare_a_carico fc ON imp.cf=fc.cf_impiegato
+GROUP BY imp.cf
+HAVING count(fc.nome_familiare)=0;
+
+--Query 6
+--Trovare nome e cognome dei direttori di dipartimento senza alcun familire a carico: query simile alla precedente ma con un join in più
+
+SELECT max(imp.nome) as nome, max(imp.cognome) as cognome, count(fc.nome_familiare)
+FROM (dipartimento dip JOIN impiegato imp ON dip.cf_direttore=imp.cf) LEFT OUTER JOIN familiare_a_carico fc ON imp.cf=fc.cf_impiegato
+GROUP BY dip.cf_direttore
+HAVING count(fc.nome_familiare)=0;
+
+--Query 7
+--Trovare in nome e il cognome dei direttori di dipartimento con almeno 2 familiari a carico senza raggruppamento
+
+SELECT DISTINCT imp.cf, imp.nome, imp.cognome
+FROM ((impiegato imp JOIN dipartimento dip ON imp.cf=dip.cf_direttore)
+                      JOIN familiare_a_carico fc1 ON imp.cf=fc1.cf_impiegato)
+                       JOIN familiare_a_carico fc2 ON imp.cf=fc2.cf_impiegato
+WHERE fc1.nome_familiare<>fc2.nome_familiare;
+
+
+--Query 8
+--Trovare il nome e cognome dei direttori di dipartimento che hanno cominciato la loro attività nel 2007
+
+SELECT imp.nome as nomedir, imp.cognome as cognomedir
+FROM impiegato imp join dipartimento dip on imp.cf=dip.cf_direttore
+WHERE TO_CHAR(dip.inizio_attivita_direttore,'YYYY')>2007
+
+--Query 9
+--Trovare le città sedi dei dipartimenti che hanno almeno due impiegati assegnati
+
+SELECT DISTINCT citta_sede
+FROM sede_dipartimento natural join (SELECT numero_dipartimento
+FROM impiegato natural join sede_dipartimento
+GROUP BY numero_dipartimento
+HAVING count(DISTINCT cf)>1) 
+
+--Query 10
+--Trovare le città sedi dei dipartimenti degli impiegati per i quali esiste almeno un collega che lavora nello stesso dipartimento
+
+SELECT DISTINCT numero_dipartimento
+FROM impiegato I1
+WHERE EXISTS (SELECT *
+FROM impiegato I2
+WHERE I1.CF<>I2.CF AND I1.numero_dipartimento=I2.numero_dipartimento)
+ORDER BY numero_dipartimento;
+
+SELECT DISTINCT citta_sede
+FROM impiegato I1 join sede_dipartimento SD on I1.numero_dipartimento=SD.numero_dipartimento
+WHERE EXISTS (SELECT *
+FROM impiegato I2
+WHERE I1.CF<>I2.CF AND I1.numero_dipartimento=I2.numero_dipartimento)
+
+--oppure
+
+SELECT DISTINCT citta_sede
+FROM (impiegato I1 JOIN impiegato I2 ON I1.CF<>I2.CF AND I1.numero_dipartimento=I2.numero_dipartimento) natural join sede_dipartimento;
+
+--QUERY 11
+--Trovare cf, nome e cognome del direttore di dipartimento che lavora il maggior numero di ore
+
+SELECT imp.nome, imp.cognome, imp.cf
+FROM (dipartimento dip join impiegato imp ON dip.cf_direttore=imp.cf) JOIN lavora_su ls ON imp.cf=ls.cf_impiegato
+GROUP BY imp.cf, imp.nome, imp.cognome
+HAVING SUM(ls.ore)= (SELECT max(sum(ls.ore)) as TOTALE
+FROM (dipartimento dip join impiegato imp ON dip.cf_direttore=imp.cf) JOIN lavora_su ls ON imp.cf=ls.cf_impiegato
+GROUP BY imp.cf, imp.nome, imp.cognome)
+
+--QUERY 12
+--Trovare cf nome e cognome del direttore di dipartimento che dirige un dipartimento da più tempo oppure che lavora il numero massimo di ore
+
+SELECT imp.nome, imp.cognome, imp.cf
+FROM dipartimento dip join impiegato imp on dip.cf_direttore=imp.cf
+WHERE FLOOR((sysdate-dip.inizio_attivita_direttore)/365)= (SELECT max(FLOOR((sysdate-dip.inizio_attivita_direttore)/365)) as anzianita
+                                                           FROM dipartimento dip join impiegato imp on dip.cf_direttore=imp.cf)
+UNION
+SELECT imp.nome, imp.cognome, imp.cf
+FROM (dipartimento dip join impiegato imp ON dip.cf_direttore=imp.cf) JOIN lavora_su ls ON imp.cf=ls.cf_impiegato
+GROUP BY imp.cf, imp.nome, imp.cognome
+HAVING SUM(ls.ore)= (SELECT max(sum(ls.ore)) as TOTALE
+FROM (dipartimento dip join impiegato imp ON dip.cf_direttore=imp.cf) JOIN lavora_su ls ON imp.cf=ls.cf_impiegato
+GROUP BY imp.cf, imp.nome, imp.cognome)
+
+
+--Query 13
+--trovare gli impiegati per i quali non esiste un progetto a cui non lavorano
+
+SELECT I1.cf, I1.nome, i1.cognome
+FROM impiegato I1
+WHERE NOT EXISTS(SELECT *
+FROM progetto P1
+WHERE NOT EXISTS (SELECT *
+FROM (impiegato I2 join lavora_su LS1 on I2.CF=LS1.cf_impiegato) join progetto P2 on LS1.numero_progetto=P2.numero_progetto
+WHERE I2.cf=I1.cf AND P2.numero_progetto=P1.numero_progetto));
+
+--QUERY 14
+--Trovare l'età media degli impiegati del dipartimento 10 e fare un controllo con l'IF
+
+DECLARE
+media         Number(2,0);
+DN            Date;
+NomeImp       impiegato.nome%TYPE;
+ImpiegatiAnziani   EXCEPTION;
+
+BEGIN
+SELECT AVG(FLOOR((Sysdate-Data_nascita)/365)) INTO media
+FROM Impiegato
+WHERE numero_dipartimento='10';
+
+DBMS_OUTPUT.PUT_LINE('età media degli impiegati del dipartimento 10: ' || media);
+IF(media>42) THEN
+RAISE ImpiegatiAnziani;
+ELSE
+DBMS_OUTPUT.PUT_LINE('L età media degli impiegati del dipartimento 10 è okay ' );
+END IF;
+
+EXCEPTION
+WHEN NO_DATA_FOUND THEN
+DBMS_OUTPUT.PUT_LINE('Attenzione non ci sono impiegati');
+WHEN ImpiegatiAnziani THEN
+raise_application_error(-20001, 'gli impiegati sono anziani');
+END;
+
+
+--Query 15
+--Mostrare senza ripetizioni il nome e la sede di tutti i progetti a cui sono assegnati i direttori di dipartimento
+
+select nome_progetto,sede_progetto
+where numero_progetto in(select distinct numero_progetto
+from lavora_su join dipartimento on cf_impiegato=cf_direttore)
+
+--Query 16
+--Per ogni impiegato con più di due familiari a carico dello stesso sesso, mostrare il suo nome e la sua data di nascita 
+select nome,data_nascita from impiegato
+where cf in(select cf_impiegato from familiare_a_carico
+group by cf_impiegato,sesso
+having count(*)>2)
+
+
+--Query 17
+--Per ogni impiegato con più di due familiari a carico di sesso femminile
+
+select nome,data_nascita from impiegato
+where cf in(select cf_impiegato from familiare_a_carico
+where sesso='F'
+group by cf_impiegato,sesso
+having count(*)>2)
+
+
+--Query 18
+--Mostrare il nome e cognome di tutti gli impiegati che lavorano su più di due progetti con la stessa sede
+select nome,cognome 
+from impiegato join lavora_su on cf=cf_impiegato 
+where numero_progetto in
+(select numero_progetto from progetto
+where sede_progetto in (select sede_progetto 
+from progetto
+group by sede_progetto
+having count(*)>2))
+
+
+--Query 19
+---Mostrare il nome e cognome di tutti gli impiegati che hanno almeno un collega che lavora nello stesso loro dipartimento
+--mostrare il nome e cognome degli impiegati per i quali esiste un collega che lavora nel loro stesso dipartimento
+select nome,cognome from impiegato i1
+where exists(select * from impiegato i2
+where i1.cf<>i2.cf and i1.numero_dipartimento=i2.numero_dipartimento)
+
+
+-Query 20
+-- contare i progetti su cui lavora ciascun impiegato
+
+select cf_impiegato,count(*) from lavora_su
+group by cf_impiegato
+
+
+--Query 21
+-- mostrare i progetti su cui lavora ciascun impiegato
+select nome_progetto,cf_impiegato 
+from lavora_su natural join progetto
+
+--Query 22
+--mostrare il cf e il nome degli impiegati che lavorano più di 300 ore su almeno un progetto
+
+select cf_impiegato,nome,cognome
+from  impiegato join lavora_su on cf=cf_impiegato
+where ore>300
+
+
+--Query 23
+-- mostrare il nome dei progetti su cui lavorano più di due impiegati
+
+select nome_progetto from progetto
+where numero_progetto in (select numero_progetto from lavora_su
+group by numero_progetto
+having count(*)>2)
+
+
+--Query 24
+--mostrare il nome dei progetti in cui il totale delle ore lavorate da tutti gli impiegati è superiore a 800
+
+select nome_progetto from progetto
+where numero_progetto in (select numero_progetto from lavora_su
+group by numero_progetto
+having sum(ore)>800)
+
+
+--Query 25
+--mostrare il nome e le ore lavorate dei progetti in cui il totale delle ore lavorate da tutti gli impiegati è superiore a 800
+
+select nome_progetto, sum(ore) as ore_lavorate 
+from lavora_su natural join progetto
+group by nome_progetto
+having sum(ore)>800
+
+
+--Query 26
+-- trovare i supervisori (cf e nome) e calcolare per ciascuno di essi il totale delle ore che lavora
+
+select cf_impiegato,nome,sum(ore) as ore_lavorate from impiegato join lavora_su on cf=cf_impiegato
+where cf in (select cf_supervisore from impiegato)
+group by cf_impiegato,nome
+
+
+--Query 27
+-- trovare i direttori di dipartimento (cf e nome) e calcolare per ciascuno di essi il totale delle ore che lavora
+
+select cf,nome,sum(ore) as ore_lavorate 
+from (dipartimento join impiegato on cf=cf_direttore) join lavora_su on cf=cf_impiegato
+group by cf,nome
+
+
+--Query 28
+-- trovare i direttori di dipartimento (cf e nome) e mostrare per ciascuno di essi chi sono i suoi supervisori di primo livello
+
+select cf,nome,cognome from impiegato 
+where cf in (select cf_supervisore from (dipartimento join impiegato on cf=cf_direttore) join lavora_su on cf=cf_impiegato))
+
+
+--Query 29
+-- trovare i nomi dei familiari a carico dei supervisori di primo livello
+
+select nome_familiare from familiare_a_carico
+where cf_impiegato in (select cf_supervisore 
+from impiegato)
+
+
+--Query 30
+-- trovare i nomi dei familiari a carico dei direttori di dipartimento
+
+select nome_familiare from familiare_a_carico
+where cf_impiegato in (select CF_DIRETTORE
+from dipartimento )
+
+
+--Query 31
+-- trovare il nome e cognome di tutti i supervisori degli impiegati
+
+select distinct i1.nome,i1.cognome from impiegato i1 join impiegato i2 on i1.cf=i2.cf_supervisore
+
+
+--Query 32
+--trovare il nome e cognome di tutti i supervisori che supervisionano almeno 3 impiegati
+
+select nome,cognome from impiegato
+where cf in(select cf_supervisore from impiegato
+group by cf_supervisore
+having count(*)>=2)
+
+
+--Query 34
+-- trovare nome e cognome di tutti i supervisori
+
+select distinct nome,cognome,level from impiegato
+connect by prior cf=cf_supervisore
+ 
+--Query 35
+-- mostrare nome e cognome degli impiegati che hanno almeno un collega che lavora nello stesso dipartimento
+-- riformulazione: mostrare nome e cognome degli impiegati per i quale ESISTE almeno un collega che lavora nello stesso dipartimento
+
+select distinct nome,cognome from impiegato i1
+where exists(select * from impiegato i2 where i1.cf<>i2.cf and i1.numero_dipartimento=i2.numero_dipartimento) 
+
+
+--Query 36
+--per ogni impiegato mostrare il suo nome e cognome e il dipartimento che dirige (se dirige un dipartimento) oppure il suo nome e cognome seguito da null
+-- se non dirige alcun dipartimento
+
+select nome,cognome,nome_dipartimento
+from impiegato outer right join dipartimento on cf=cf_direttore
+
+--Query 37
+-- il numero dei progetti su cui lavora ciascun impiegato
+
+select cf_impiegato, count(*) from lavora_su group by cf_impiegato;
+
+
+--Query 38
+-- cf e nome degli impiegati che lavorano più di 300 ore su almeno un progetto
+
+select cf,nome from impiegato join lavora_su on cf=cf_impiegato 
+where ore>=300;
+
+
+--Query 39
+-- nome dei progetti su cui lavorano su cui lavorano più di due impiegati
+
+select nome_progetto 
+from lavora_su natural join progetto
+group by numero_progetto,nome_progetto
+having count(*)>2;
+
+--oppure
+
+select nome_progetto
+from progetto natural join(
+select numero_progetto,count(*)
+from lavora_su
+group by numero_progetto
+having count(*)>2);
+
+--Query 40
+-- nome dei progetti in cui il totale delle ore lavorate da tutti gli impiegati è superiore a 800
+
+select max(nome_progetto) 
+from lavora_su natural join progetto
+group by numero_progetto
+having sum(ore)>800;
+
+
+--Query 41
+-- nome dei progetti e numero delle ore dei progetti in cui il totale delle ore lavorate da tutti gli impiegati è superiore a 800
+
+select max(nome_progetto), sum(ore) as ore_totali
+from lavora_su natural join progetto
+group by numero_progetto
+having sum(ore)>800;
+
+--Query 42
+--nome progetto e ore del progetto con il max numero di ore lavorate
+
+select nome_progetto,sum(ore) as le_ore_totali
+from lavora_su natural join progetto
+group by nome_progetto
+having sum(ore)=
+(select max(sum(ore)) as ore_totali
+from lavora_su natural join progetto
+group by numero_progetto);
+
+
+--Query 43
+-- cf e nome dei direttori di dipartimento, e calcolare per ciascuno il totale delle ore lavorate
+
+select cf,max(nome),sum(ore) as ore_totali 
+from (impiegato join dipartimento on cf=cf_direttore)
+join lavora_su on cf=cf_impiegato
+group by cf
+
+
+--Query 44
+-- cf e nome dei direttori di dipartimento che lavorano più di 50 ore
+
+select cf,max(nome),sum(ore) as ore_totali 
+from (impiegato join dipartimento on cf=cf_direttore)
+join lavora_su on cf=cf_impiegato
+group by cf
+having sum(ore)>50
+
+
+--Query 45
+--cf e nome dei direttori di dipartimento che lavorano più di tutti
+
+select cf,max(nome),sum(ore) as ore_totali 
+from (impiegato join dipartimento on cf=cf_direttore)
+join lavora_su on cf=cf_impiegato
+group by cf
+having max(sum(ore))
+
+--Query 46
+-- nome dei supervisori di primo livello dei direttori
+
+select cf,nome 
+from impiegato 
+where cf in (
+select cf_supervisore
+from impiegato join dipartimento on cf=cf_direttore)
+
+--Query 47
+-- nome dei familiari a carico dei supervisori di primo livello dei direttori
+
+select nome_familiare 
+from familiare_a_carico where cf_impiegato in (select cf 
+from impiegato 
+where cf in (
+select cf_supervisore
+from impiegato join dipartimento on cf=cf_direttore));
+
+--Query 48
+-- nome dei familiari a carico dei supervisori di primo livello
+
+select nome_familiare from familiare_a_carico
+join impiegato on cf_impiegato = cf_supervisore
+
+
+--Query 49
+--supervisore degli impiegati
+
+select distinct i1.nome, i1.cognome from impiegato i1 join impiegato i2 on i1.cf=i2.cf_supervisore
+
+--Query 50
+-- Nome e cognome di tutti i supervisori che supervisionano almeno 3 impiegati
+
+select i1.nome,i1.cognome
+from impiegato i1 join impiegato i2 
+on i1.cf=i2.cf_supervisore
+group by i1.cf,i1.nome,i1.cognome
+having count(*)>2
+
+
+--Query 51
+-- Nome e cognome di tutti i supervisori di secondo livello
+
+select i1.nome,i1.cognome
+from (impiegato i1 join impiegato i2 
+on i1.cf=i2.cf_supervisore)
+join impiegato i3 on i3.cf=i1.cf_supervisore
+
+--Query 52
+--Nome e cognome degli impiegati senza supervisore
+
+select nome,cognome
+from impiegato
+where cf_supervisore is null
+
+--Query 53
+-- nome cognome e livello di ogni supervisore
+
+select distinct nome, cognome,level from impiegato 
+connect by prior cf=cf_supervisore;
+
+--Query 54
+-- nome cognome e livello del supervisori di livello maggiore al primo
+select *
+from(
+select distinct nome, cognome, level as lev
+from impiegato 
+connect by prior cf=cf_supervisore) tab
+where tab.lev>1;
+
+
+--Query 55
+-- anni da inizio attività direttori 
+
+select floor((sysdate-inizio_attivita_direttore)/365) as anni_da_inizio_attivita, cf_direttore from dipartimento
+
+--Query 56
+--nome e cognome dei direttori di dipartimento assunti di martedì
+
+select cf_direttore as codice_fiscale,nome,cognome
+from dipartimento 
+join impiegato
+on cf_direttore=cf
+where to_char(inizio_attivita_direttore,'D')=3
+
+
+--Query 57
+-- nome e cognome degli impiegati che hanno almeno un collega che lavora nello stesso dipartimento
+
+select cf,nome,cognome
+from impiegato
+where numero_dipartimento in(
+select numero_dipartimento
+from impiegato
+group by numero_dipartimento 
+having count(*)>1)
+order by cf
+
+--Query 58
+-- per ogni impiegato mostrare nome e cognome e il nome dipartimento che dirige (se dirige un dipartimento), oppure nome e cognome seguito da null
+
+select nome,cognome,nome_dipartimento
+from impiegato
+left join dipartimento
+on cf=cf_direttore
+
+
+--Query 59
+--Per ogni impiegato, mostrare il suo nome e cognome e il nome del dipartimento che dirige se dirige un dipartimento, oppure il suo nome e cognome affiancato da NULL se non dirige nessun dipartimento
+
+SELECT * FROM IMPIEGATO I LEFT OUTER JOIN DIPARTIMENTO D
+
+
+
+
+
+--Trigger 1
+--lo stipendio di un impiegato che ha più di 40 anni non può essere inferiore a 18000
+
+CREATE OR REPLACE TRIGGER stip40enni
+BEFORE INSERT OR UPDATE OF stipendio ON impiegato
+FOR EACH ROW
+DECLARE
+StipendioBasso EXCEPTION;
+
+BEGIN
+IF FLOOR((sysdate-:NEW.data_nascita)/365)>40 AND :NEW.stipendio<18000 THEN
+RAISE StipendioBasso;
+END IF;
+
+EXCEPTION
+WHEN StipendioBasso THEN
+--invece di lanciare un raise_application_error ho semplicemente aggiornato lo stipendio inserito portandolo al minimo possibile
+:NEW.stipendio:=18000;
+END;
+
+
+
+--Trigger 2
+--Massimo 3 familiari a carico
+
+create or replace trigger Max3fam
+before insert on familiare_a_carico
+for each row
+declare
+contatore	 number(1,0);
+troppi_familiari exception;
+begin
+select count(*) into contatore
+from familiare_a_carico
+where cf_impiegato=:new.cf_impiegato;
+
+if contatore=3 then
+raise troppi_familiari;
+end if;
+exception
+when troppi_familiari then
+raise_application_error(-20001,'hai gia tre familiari a carico');
+end;
+
+
+--Trigger 3
+-- Promuovi supervisore a direttore??
+
+create or replace trigger direttore
+before insert or update on dipartimento 
+for each row
+declare 
+dipdir impiegato.numero_dipartimento%type;
+supervisori number(1,0);
+
+wrong_dept exception;
+not_a_supervisor exception;
+no_rinnovo exception;
+begin
+select numero_dipartimento into dipdir
+from impiegato where cf=:new.cf_direttore;
+select count(cf_supervisore) into supervisori
+from impiegato where cf_supervisore=:new.cf_direttore;
+if supervisori=0 then
+raise not_a_supervisor;
+end if;
+if dipdir<>:new.numero_dipartimento then
+raise wrong_dept;
+end if;
+if updating then
+if :new.cf_direttore=:old.cf_direttore then
+raise no_rinnovo;
+end if;
+end if;
+exception 
+when wrong_dept then 
+raise_application_error(-20002, 'dipartimento sbagliato');
+when not_a_supervisor then
+raise_application_error(-20003,'il direttore non è un supervisore');
+when no_rinnovo then
+raise_application_error(-20004,'stai rinnovando un incarico');
+end;
+
+
+
+--Trigger 4
+--Un impiegato che lavora per pi  di 100 ore su un progetto non pu  essere assegnato ad un secondo progetto. Se un impiegato lavora su due progetti per pi  di 100 ore totali, non pu  essere assegnato ad un terzo. Un impiegato al massimo   assegnato a quattro progetti diversi. Eccezioni: ore_progetto_sature, ore_progetti_sature, troppi_progetti.
+
+CREATE OR REPLACE TRIGGER ORE_IMPIEGATO BEFORE INSERT ON LAVORA_SU
+FOR EACH ROW
+DECLARE
+CONTATORE_PROGETTI NUMBER(2, 0);
+CONTATORE_ORE NUMBER(3, 0);
+troppi_progetti EXCEPTION;
+ore_progetti_sature EXCEPTION;
+BEGIN
+SELECT COUNT(*) INTO CONTATORE_PROGETTI
+FROM IMPIEGATO I JOIN LAVORA_SU L ON L.CF_IMPIEGATO=I.CF
+WHERE I.CF=:NEW.CF_IMPIEGATO;
+IF CONTATORE_PROGETTI>=4 THEN
+RAISE troppi_progetti;
+END IF;
+SELECT SUM(L.ORE) INTO CONTATORE_ORE
+FROM IMPIEGATO I JOIN LAVORA_SU L ON L.CF_IMPIEGATO=I.CF
+WHERE I.CF=:NEW.CF_IMPIEGATO;
+IF CONTATORE_ORE>100 THEN
+RAISE ore_progetti_sature;
+END IF;
+EXCEPTION
+WHEN troppi_progetti THEN
+RAISE_APPLICATION_ERROR(-20034, 'TROPPI PROGETTI'):
+WHEN ore_progetti_sature THEN
+RAISE_APPLICATION_ERROR(-20033, 'TROPPE ORE');
+END
